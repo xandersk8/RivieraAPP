@@ -30,10 +30,15 @@ self.addEventListener('fetch', (event) => {
   // Only cache GET requests
   if (event.request.method !== 'GET') return
 
-  // Skip API/auth requests
+  // Skip API, auth, and Next.js internal requests
   const url = new URL(event.request.url)
-  if (url.pathname.startsWith('/api') || url.pathname.startsWith('/auth')) return
-  if (url.hostname.includes('supabase')) return
+  if (
+    url.pathname.startsWith('/api') || 
+    url.pathname.startsWith('/auth') ||
+    url.pathname.startsWith('/_next') ||
+    url.search.includes('_rsc') || // Next.js RSC requests
+    url.hostname.includes('supabase')
+  ) return
 
   event.respondWith(
     fetch(event.request)

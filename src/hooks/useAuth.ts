@@ -26,10 +26,10 @@ export function useAuth() {
     const getUser = async () => {
       const { data: { user } } = await supabase.auth.getUser()
       setUser(user)
+      setLoading(false) // Set loading to false immediately after getting user
       if (user) {
         await fetchProfile(user.id)
       }
-      setLoading(false)
     }
 
     getUser()
@@ -42,7 +42,6 @@ export function useAuth() {
         } else {
           setProfile(null)
         }
-        setLoading(false)
       }
     )
 
