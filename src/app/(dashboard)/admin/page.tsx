@@ -14,10 +14,15 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import type { UserRole } from '@/lib/types'
-import { Shield, Users, Search, UserCog, Trash2, Key, Loader2 } from 'lucide-react'
+import {
+  ArrowLeft, Shield, Users, Search, UserCog, Trash2, Key, Loader2,
+  Tag, Plus, Edit2, Check, X as CloseIcon, Palette
+} from 'lucide-react'
 import { toast } from 'sonner'
 import { useRouter } from 'next/navigation'
 import { deleteUserAdmin, adminSetUserPassword, adminUpdateUserRole } from '@/services/profiles'
+import { getCategories, createCategory, updateCategory, deleteCategory } from '@/services/categories'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import {
   Dialog,
   DialogContent,
@@ -26,6 +31,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
+import type { Category } from '@/lib/types'
 
 export default function AdminPage() {
   const { isAdmin } = useAuth()
@@ -111,138 +117,304 @@ export default function AdminPage() {
     sindico: 'Síndico',
     admin: 'Admin',
   }
+  const { data: categories, refetch: refetchCats } = useQuery({
+    queryKey: ['admin-categories'],
+    queryFn: getCategories,
+  })
+
+  const [isCatDialogOpen, setIsCatDialogOpen] = useState(false)
+  const [editingCategory, setEditingCategory] = useState<Category | null>(null)
+  const [catForm, setCatForm] = useState({ name: '', color: '#3b82f6', icon: 'tag' })
+
+  const handleSaveCategory = async () => {
+    if (!catForm.name) return
+    setActionLoading(true)
+    try {
+      if (editingCategory) {
+        await updateCategory(editingCategory.id, catForm)
+        toast.success('Categoria atualizada')
+      } else {
+        await createCategory({ ...catForm, slug: catForm.name.toLowerCase().replace(/\s+/g, '-') })
+        toast.success('Categoria criada')
+      }
+      refetchCats()
+      setIsCatDialogOpen(false)
+      setEditingCategory(null)
+      setCatForm({ name: '', color: '#3b82f6', icon: 'tag' })
+    } catch (err: any) {
+      toast.error('Erro ao salvar categoria')
+    } finally {
+      setActionLoading(false)
+    }
+  }
+
+  const handleDeleteCategory = async (id: string) => {
+    if (!window.confirm('Tem certeza? Isso pode afetar chamados existentes.')) return
+    try {
+      await deleteCategory(id)
+      refetchCats()
+      toast.success('Categoria removida')
+    } catch {
+      toast.error('Erro ao remover categoria')
+    }
+  }
 
   return (
     <>
       <Header title="Administração" description="Gerencie usuários e configurações do sistema" />
 
-      <div className="p-4 md:p-6 space-y-6">
-        {/* Stats */}
-        <div className="grid grid-cols-3 gap-4">
-          <Card className="border-0 shadow-sm">
-            <CardContent className="p-4 flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-blue-50 dark:bg-blue-950/30 flex items-center justify-center">
-                <Users className="h-5 w-5 text-blue-500" />
-              </div>
-              <div>
-                <p className="text-xs text-slate-500">Total Usuários</p>
-                <p className="text-xl font-bold">{profiles?.length || 0}</p>
-              </div>
-            </CardContent>
-          </Card>
-          <Card className="border-0 shadow-sm">
-            <CardContent className="p-4 flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-amber-50 dark:bg-amber-950/30 flex items-center justify-center">
-                <Shield className="h-5 w-5 text-amber-500" />
-              </div>
-              <div>
-                <p className="text-xs text-slate-500">Síndicos</p>
-                <p className="text-xl font-bold">{profiles?.filter(p => p.role === 'sindico').length || 0}</p>
-              </div>
-            </CardContent>
-          </Card>
-          <Card className="border-0 shadow-sm">
-            <CardContent className="p-4 flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-950/30 flex items-center justify-center">
-                <UserCog className="h-5 w-5 text-emerald-500" />
-              </div>
-              <div>
-                <p className="text-xs text-slate-500">Moradores</p>
-                <p className="text-xl font-bold">{profiles?.filter(p => p.role === 'morador').length || 0}</p>
-              </div>
-            </CardContent>
-          </Card>
-        </div>
+      <div className="p-4 md:p-6">
+        <Tabs defaultValue="users" className="space-y-6">
+          <TabsList className="grid w-full grid-cols-2 max-w-md">
+            <TabsTrigger value="users" className="cursor-pointer">
+              <Users className="h-4 w-4 mr-2" />
+              Usuários
+            </TabsTrigger>
+            <TabsTrigger value="categories" className="cursor-pointer">
+              <Tag className="h-4 w-4 mr-2" />
+              Categorias
+            </TabsTrigger>
+          </TabsList>
 
-        {/* Users list */}
-        <Card className="border-0 shadow-sm">
-          <CardHeader>
+          <TabsContent value="users" className="space-y-6 mt-0">
+            {/* Stats */}
+            <div className="grid grid-cols-3 gap-4">
+              <Card className="border-0 shadow-sm">
+                <CardContent className="p-4 flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-blue-50 dark:bg-blue-950/30 flex items-center justify-center">
+                    <Users className="h-5 w-5 text-blue-500" />
+                  </div>
+                  <div>
+                    <p className="text-xs text-slate-500">Total</p>
+                    <p className="text-lg font-bold">{profiles?.length || 0}</p>
+                  </div>
+                </CardContent>
+              </Card>
+              <Card className="border-0 shadow-sm">
+                <CardContent className="p-4 flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-amber-50 dark:bg-amber-950/30 flex items-center justify-center">
+                    <Shield className="h-5 w-5 text-amber-500" />
+                  </div>
+                  <div>
+                    <p className="text-xs text-slate-500">Síndicos</p>
+                    <p className="text-lg font-bold">{profiles?.filter(p => p.role === 'sindico').length || 0}</p>
+                  </div>
+                </CardContent>
+              </Card>
+              <Card className="border-0 shadow-sm">
+                <CardContent className="p-4 flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-950/30 flex items-center justify-center">
+                    <UserCog className="h-5 w-5 text-emerald-500" />
+                  </div>
+                  <div>
+                    <p className="text-xs text-slate-500">Moradores</p>
+                    <p className="text-lg font-bold">{profiles?.filter(p => p.role === 'morador').length || 0}</p>
+                  </div>
+                </CardContent>
+              </Card>
+            </div>
+
+            {/* Users list */}
+            <Card className="border-0 shadow-sm">
+              <CardHeader>
+                <div className="flex items-center justify-between">
+                  <div>
+                    <CardTitle className="text-base">Gestão de Usuários</CardTitle>
+                    <CardDescription>Moradores e permissões</CardDescription>
+                  </div>
+                </div>
+                <div className="relative mt-3">
+                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+                  <Input
+                    placeholder="Buscar por nome ou e-mail..."
+                    className="pl-10"
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                  />
+                </div>
+              </CardHeader>
+              <CardContent className="p-0">
+                {isLoading ? (
+                  <div className="p-4 space-y-3">
+                    {[...Array(5)].map((_, i) => <Skeleton key={i} className="h-16 w-full" />)}
+                  </div>
+                ) : (
+                  <div className="divide-y">
+                    {filteredProfiles.map(user => (
+                      <div key={user.id} className="flex items-center justify-between px-4 py-3 hover:bg-slate-50 dark:hover:bg-slate-900/50 transition-colors">
+                        <div className="flex items-center gap-3 min-w-0">
+                          <div className="w-10 h-10 rounded-full bg-gradient-to-br from-blue-400 to-blue-600 flex items-center justify-center text-white text-sm font-bold shrink-0">
+                            {user.full_name?.charAt(0)?.toUpperCase() || 'U'}
+                          </div>
+                          <div className="min-w-0">
+                            <p className="text-sm font-medium truncate">{user.full_name || 'Sem nome'}</p>
+                            <p className="text-xs text-slate-500 truncate">{user.email}</p>
+                            {user.apartment && (
+                              <p className="text-xs text-slate-400">Bloco {user.block} · Apt {user.apartment}</p>
+                            )}
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <Select
+                            value={user.role}
+                            onValueChange={(v) => handleRoleChange(user.id, v as UserRole)}
+                          >
+                            <SelectTrigger className="w-32 cursor-pointer">
+                              <Badge className={`${roleColors[user.role]} border-0 text-xs`}>
+                                {roleLabels[user.role]}
+                              </Badge>
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="morador">Morador</SelectItem>
+                              <SelectItem value="sindico">Síndico</SelectItem>
+                              <SelectItem value="admin">Administrador</SelectItem>
+                            </SelectContent>
+                          </Select>
+
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="h-9 w-9 text-slate-400 hover:text-blue-600 cursor-pointer"
+                            onClick={() => {
+                              setSelectedUser({ id: user.id, name: user.full_name })
+                              setIsPasswordDialogOpen(true)
+                            }}
+                          >
+                            <Key className="h-4 w-4" />
+                          </Button>
+
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="h-9 w-9 text-slate-400 hover:text-red-600 cursor-pointer"
+                            onClick={() => {
+                              setSelectedUser({ id: user.id, name: user.full_name })
+                              setIsDeleteDialogOpen(true)
+                            }}
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          <TabsContent value="categories" className="space-y-6 mt-0">
             <div className="flex items-center justify-between">
               <div>
-                <CardTitle className="text-base">Usuários</CardTitle>
-                <CardDescription>Gerencie os moradores e suas permissões</CardDescription>
+                <h3 className="text-lg font-semibold">Categorias</h3>
+                <p className="text-sm text-slate-500">Gerencie os tipos de chamados do sistema</p>
               </div>
+              <Button onClick={() => {
+                setEditingCategory(null)
+                setCatForm({ name: '', color: '#3b82f6', icon: 'tag' })
+                setIsCatDialogOpen(true)
+              }} className="bg-blue-600 cursor-pointer">
+                <Plus className="h-4 w-4 mr-2" />
+                Nova Categoria
+              </Button>
             </div>
-            <div className="relative mt-3">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
-              <Input
-                placeholder="Buscar por nome ou e-mail..."
-                className="pl-10"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-              />
-            </div>
-          </CardHeader>
-          <CardContent className="p-0">
-            {isLoading ? (
-              <div className="p-4 space-y-3">
-                {[...Array(5)].map((_, i) => <Skeleton key={i} className="h-16 w-full" />)}
-              </div>
-            ) : (
-              <div className="divide-y">
-                {filteredProfiles.map(user => (
-                  <div key={user.id} className="flex items-center justify-between px-4 py-3 hover:bg-slate-50 dark:hover:bg-slate-900/50 transition-colors">
-                    <div className="flex items-center gap-3 min-w-0">
-                      <div className="w-10 h-10 rounded-full bg-gradient-to-br from-blue-400 to-blue-600 flex items-center justify-center text-white text-sm font-bold shrink-0">
-                        {user.full_name?.charAt(0)?.toUpperCase() || 'U'}
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
+              {categories?.map(cat => (
+                <Card key={cat.id} className="border-0 shadow-sm">
+                  <CardContent className="p-4 flex items-center justify-between">
+                    <div className="flex items-center gap-3">
+                      <div 
+                        className="w-10 h-10 rounded-xl flex items-center justify-center"
+                        style={{ backgroundColor: cat.color + '20' }}
+                      >
+                        <Tag className="h-5 w-5" style={{ color: cat.color }} />
                       </div>
-                      <div className="min-w-0">
-                        <p className="text-sm font-medium truncate">{user.full_name || 'Sem nome'}</p>
-                        <p className="text-xs text-slate-500 truncate">{user.email}</p>
-                        {user.apartment && (
-                          <p className="text-xs text-slate-400">Bloco {user.block} · Apt {user.apartment}</p>
-                        )}
+                      <div>
+                        <p className="font-medium">{cat.name}</p>
+                        <div className="flex items-center gap-1.5 mt-0.5">
+                          <span className="w-2 h-2 rounded-full" style={{ backgroundColor: cat.color }} />
+                          <span className="text-xs text-slate-400 capitalize">{cat.color}</span>
+                        </div>
                       </div>
                     </div>
-                    <div className="flex items-center gap-2">
-                      <Select
-                        value={user.role}
-                        onValueChange={(v) => handleRoleChange(user.id, v as UserRole)}
-                      >
-                        <SelectTrigger className="w-32 cursor-pointer">
-                          <Badge className={`${roleColors[user.role]} border-0 text-xs`}>
-                            {roleLabels[user.role]}
-                          </Badge>
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="morador">Morador</SelectItem>
-                          <SelectItem value="sindico">Síndico</SelectItem>
-                          <SelectItem value="admin">Administrador</SelectItem>
-                        </SelectContent>
-                      </Select>
-
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="h-9 w-9 text-slate-400 hover:text-blue-600 cursor-pointer"
+                    <div className="flex items-center gap-1">
+                      <Button 
+                        variant="ghost" 
+                        size="icon" 
+                        className="h-8 w-8 cursor-pointer"
                         onClick={() => {
-                          setSelectedUser({ id: user.id, name: user.full_name })
-                          setIsPasswordDialogOpen(true)
+                          setEditingCategory(cat)
+                          setCatForm({ name: cat.name, color: cat.color, icon: cat.icon || 'tag' })
+                          setIsCatDialogOpen(true)
                         }}
-                        title="Alterar Senha"
                       >
-                        <Key className="h-4 w-4" />
+                        <Edit2 className="h-4 w-4 text-slate-400" />
                       </Button>
-
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="h-9 w-9 text-slate-400 hover:text-red-600 cursor-pointer"
-                        onClick={() => {
-                          setSelectedUser({ id: user.id, name: user.full_name })
-                          setIsDeleteDialogOpen(true)
-                        }}
-                        title="Remover Usuário"
+                      <Button 
+                        variant="ghost" 
+                        size="icon" 
+                        className="h-8 w-8 text-red-400 hover:text-red-600 cursor-pointer"
+                        onClick={() => handleDeleteCategory(cat.id)}
                       >
                         <Trash2 className="h-4 w-4" />
                       </Button>
                     </div>
-                  </div>
-                ))}
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          </TabsContent>
+        </Tabs>
+
+        {/* Category Dialog */}
+        <Dialog open={isCatDialogOpen} onOpenChange={setIsCatDialogOpen}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>{editingCategory ? 'Editar Categoria' : 'Nova Categoria'}</DialogTitle>
+              <DialogDescription>
+                Configure os detalhes da categoria para classificação dos chamados.
+              </DialogDescription>
+            </DialogHeader>
+            <div className="space-y-4 py-4">
+              <div className="space-y-2">
+                <Label>Nome da Categoria</Label>
+                <Input 
+                  placeholder="Ex: Elétrica, Hidráulica..." 
+                  value={catForm.name}
+                  onChange={e => setCatForm({...catForm, name: e.target.value})}
+                />
               </div>
-            )}
-          </CardContent>
-        </Card>
+              <div className="space-y-2">
+                <Label>Cor de Destaque</Label>
+                <div className="flex gap-2 items-center">
+                  <Input 
+                    type="color" 
+                    className="w-12 h-10 p-1 cursor-pointer" 
+                    value={catForm.color}
+                    onChange={e => setCatForm({...catForm, color: e.target.value})}
+                  />
+                  <Input 
+                    placeholder="#000000" 
+                    value={catForm.color}
+                    onChange={e => setCatForm({...catForm, color: e.target.value})}
+                  />
+                </div>
+              </div>
+            </div>
+            <DialogFooter>
+              <Button variant="ghost" onClick={() => setIsCatDialogOpen(false)}>Cancelar</Button>
+              <Button 
+                onClick={handleSaveCategory}
+                disabled={actionLoading || !catForm.name}
+                className="bg-blue-600"
+              >
+                {actionLoading && <Loader2 className="h-4 w-4 animate-spin mr-2" />}
+                Salvar Categoria
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
 
         {/* Delete Confirmation Dialog */}
         <Dialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>

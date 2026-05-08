@@ -109,10 +109,7 @@ export default function NovoChamadoPage() {
                   <SelectContent>
                     {categories?.map(cat => (
                       <SelectItem key={cat.id} value={cat.id}>
-                        <span className="flex items-center gap-2">
-                          <span className="w-2 h-2 rounded-full" style={{ backgroundColor: cat.color }} />
-                          {cat.name}
-                        </span>
+                        {cat.name}
                       </SelectItem>
                     ))}
                   </SelectContent>

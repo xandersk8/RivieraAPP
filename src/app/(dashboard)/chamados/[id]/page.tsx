@@ -283,7 +283,7 @@ export default function TicketDetailPage({ params }: { params: Promise<{ id: str
                     <SelectContent>
                       <SelectItem value="none">Não atribuído</SelectItem>
                       {residents.map(r => (
-                        <SelectItem key={r.id} value={r.id}>{r.full_name} ({r.role === 'sindico' ? 'Síndico' : r.role === 'admin' ? 'Admin' : 'Morador'})</SelectItem>
+                        <SelectItem key={r.id} value={r.id}>{r.full_name}</SelectItem>
                       ))}
                     </SelectContent>
                   </Select>
