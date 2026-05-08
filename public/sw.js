@@ -43,8 +43,8 @@ self.addEventListener('fetch', (event) => {
   event.respondWith(
     fetch(event.request)
       .then((response) => {
-        // Clone response for caching
-        if (response.status === 200) {
+        // Clone response for caching if it's a valid GET response
+        if (response.status === 200 && event.request.method === 'GET') {
           const clone = response.clone()
           caches.open(CACHE_NAME).then((cache) => {
             cache.put(event.request, clone)
@@ -52,10 +52,17 @@ self.addEventListener('fetch', (event) => {
         }
         return response
       })
-      .catch(() => {
-        return caches.match(event.request).then((cached) => {
-          return cached || new Response('Offline', { status: 503 })
-        })
+      .catch(async () => {
+        // Fallback to cache for navigation or static assets
+        const cached = await caches.match(event.request)
+        if (cached) return cached
+
+        // Special fallback for root navigation if offline
+        if (event.request.mode === 'navigate') {
+          return caches.match('/')
+        }
+
+        return new Response('Offline', { status: 503 })
       })
   )
 })

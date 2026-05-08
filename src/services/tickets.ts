@@ -165,11 +165,7 @@ export async function updateTicket(id: string, updates: UpdateTicketForm, userId
 }
 
 export async function deleteTicket(id: string) {
-  const { error } = await supabase
-    .from('tickets')
-    .delete()
-    .eq('id', id)
-
+  const { error } = await supabase.rpc('delete_ticket_admin', { target_ticket_id: id })
   if (error) throw error
 }
 
